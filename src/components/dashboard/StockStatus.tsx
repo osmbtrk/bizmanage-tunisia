@@ -146,6 +146,12 @@ export default function StockStatus({ products }: StockStatusProps) {
           </p>
         )}
       </CardBody>
+
+      <StockAdjustDialog
+        product={adjustProduct}
+        open={!!adjustProduct}
+        onOpenChange={(o) => { if (!o) setAdjustProduct(null); }}
+      />
     </Card>
   );
 }
