@@ -84,7 +84,8 @@ export default function StockStatus({ products }: StockStatusProps) {
             <div className="grid grid-cols-12 gap-2 px-3 py-1.5 text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">
               <div className="col-span-5">Produit</div>
               <div className="col-span-3 text-right">Quantité</div>
-              <div className="col-span-4 text-right">Statut</div>
+              <div className="col-span-3 text-right">Statut</div>
+              <div className="col-span-1" />
             </div>
 
             {displayList.map(p => {
