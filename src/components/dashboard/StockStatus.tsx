@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
-import { Card, CardBody, CardHeader, Chip, Button } from '@heroui/react';
-import { Package, AlertTriangle, CheckCircle2, XCircle, ChevronDown } from 'lucide-react';
+import { Card, CardBody, CardHeader, Chip, Button, Tooltip } from '@heroui/react';
+import { Package, AlertTriangle, CheckCircle2, XCircle, ChevronDown, Pencil } from 'lucide-react';
+import StockAdjustDialog from '@/components/products/StockAdjustDialog';
 import type { Database } from '@/integrations/supabase/types';
 
 type DbProduct = Database['public']['Tables']['products']['Row'];
@@ -11,6 +12,7 @@ interface StockStatusProps {
 
 export default function StockStatus({ products }: StockStatusProps) {
   const [showAll, setShowAll] = useState(false);
+  const [adjustProduct, setAdjustProduct] = useState<DbProduct | null>(null);
 
   const { outOfStock, lowStock, okStock, sortedCritical } = useMemo(() => {
     const nonService = products.filter(p => p.product_type !== 'service');
