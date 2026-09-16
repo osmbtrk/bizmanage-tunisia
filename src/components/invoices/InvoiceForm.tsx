@@ -31,26 +31,25 @@ export default function InvoiceForm({ docType, clients, products, company, onSub
   // Devis status
   const [devisStatus, setDevisStatus] = useState('brouillon');
 
-  const addItem = () => {
-    if (products.length === 0) return;
-    const p = products[0];
-    setItems([...items, {
-      product_id: p.id, product_name: p.name,
-      quantity: 1, unit_price: p.selling_price, tva_rate: p.tva_rate,
-      total: p.selling_price,
-    }]);
-  };
+  const addItem = () => setItems([...items, emptyItem()]);
+
+  /** Unit price after the per-line discount (remise en %). */
+  const netPrice = (item: any) => item.unit_price * (1 - (Number(item.remise) || 0) / 100);
+  const lineTotal = (item: any) => item.quantity * netPrice(item);
 
   const updateItem = (idx: number, updates: any) => {
     setItems(items.map((item, i) => {
       if (i !== idx) return item;
       const updated = { ...item, ...updates };
-      updated.total = updated.quantity * updated.unit_price;
+      updated.total = lineTotal(updated);
       return updated;
     }));
   };
 
-  const removeItem = (idx: number) => setItems(items.filter((_, i) => i !== idx));
+  const removeItem = (idx: number) => {
+    const next = items.filter((_, i) => i !== idx);
+    setItems(next.length > 0 ? next : [emptyItem()]);
+  };
 
   const selectProduct = (idx: number, productId: string) => {
     const p = products.find(pr => pr.id === productId);
@@ -58,8 +57,9 @@ export default function InvoiceForm({ docType, clients, products, company, onSub
     updateItem(idx, { product_id: p.id, product_name: p.name, unit_price: p.selling_price, tva_rate: p.tva_rate });
   };
 
-  const subtotal = items.reduce((s: number, i: any) => s + i.quantity * i.unit_price, 0);
-  const tvaTotal = items.reduce((s: number, i: any) => s + (i.quantity * i.unit_price * i.tva_rate) / 100, 0);
+  const validItems = items.filter((i: any) => i.product_id);
+  const subtotal = validItems.reduce((s: number, i: any) => s + lineTotal(i), 0);
+  const tvaTotal = validItems.reduce((s: number, i: any) => s + (lineTotal(i) * i.tva_rate) / 100, 0);
   const total = subtotal + tvaTotal;
 
   const selectedClient = clients.find(c => c.id === clientId);
