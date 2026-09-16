@@ -157,21 +157,32 @@ export default function InvoiceForm({ docType, clients, products, company, onSub
           </Button>
         </div>
         {products.length === 0 && <p className="text-sm text-muted-foreground">Ajoutez d'abord des produits</p>}
+        <div className="hidden sm:grid grid-cols-12 gap-2 mb-1 text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">
+          <div className="col-span-4">Produit</div>
+          <div className="col-span-2">Qté</div>
+          <div className="col-span-2">Prix HT</div>
+          <div className="col-span-1">Remise %</div>
+          <div className="col-span-2 text-right">Total</div>
+          <div className="col-span-1" />
+        </div>
         {items.map((item: any, idx: number) => (
           <div key={idx} className="grid grid-cols-12 gap-2 mb-2 items-end">
-            <div className="col-span-5">
+            <div className="col-span-12 sm:col-span-4">
               <Select value={item.product_id} onValueChange={v => selectProduct(idx, v)}>
-                <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
+                <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Choisir un produit" /></SelectTrigger>
                 <SelectContent>{products.map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}</SelectContent>
               </Select>
             </div>
-            <div className="col-span-2">
+            <div className="col-span-3 sm:col-span-2">
               <Input type="number" min={1} className="h-9 text-xs" value={item.quantity} onChange={e => updateItem(idx, { quantity: +e.target.value })} />
             </div>
-            <div className="col-span-2">
+            <div className="col-span-4 sm:col-span-2">
               <Input type="number" step="0.001" className="h-9 text-xs" value={item.unit_price} onChange={e => updateItem(idx, { unit_price: +e.target.value })} />
             </div>
-            <div className="col-span-2 text-xs text-right font-medium pt-2">{formatDT(item.quantity * item.unit_price)}</div>
+            <div className="col-span-2 sm:col-span-1">
+              <Input type="number" min={0} max={100} step="0.1" className="h-9 text-xs" value={item.remise ?? 0} onChange={e => updateItem(idx, { remise: +e.target.value })} />
+            </div>
+            <div className="col-span-2 text-xs text-right font-medium pt-2">{formatDT(lineTotal(item))}</div>
             <div className="col-span-1">
               <Button type="button" variant="ghost" size="icon" className="h-9 w-9" onClick={() => removeItem(idx)}>
                 <Trash2 className="h-3 w-3" />
@@ -181,7 +192,7 @@ export default function InvoiceForm({ docType, clients, products, company, onSub
         ))}
       </div>
 
-      {items.length > 0 && (
+      {validItems.length > 0 && (
         <div className="border-t border-border pt-3 space-y-1 text-sm">
           <div className="flex justify-between"><span className="text-muted-foreground">Sous-total HT</span><span>{formatDT(subtotal)}</span></div>
           <div className="flex justify-between"><span className="text-muted-foreground">TVA</span><span>{formatDT(tvaTotal)}</span></div>
