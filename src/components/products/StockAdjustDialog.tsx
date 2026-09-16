@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -6,7 +6,8 @@ import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Plus, Minus, Hash, AlertTriangle } from 'lucide-react';
 import { useData } from '@/contexts/DataContext';
-import { productsApi, stockMovementsApi, bomApi } from '@/services/api';
+import { stockService } from '@/services/business';
+import type { BomRequirement } from '@/services/business/stockService';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
 import type { Database } from '@/integrations/supabase/types';
@@ -25,9 +26,26 @@ export default function StockAdjustDialog({ product, open, onOpenChange }: Stock
   const [exactValue, setExactValue] = useState(0);
   const [reason, setReason] = useState('');
   const [loading, setLoading] = useState(false);
+  const [requirements, setRequirements] = useState<BomRequirement[]>([]);
   const { refresh } = useData();
   const { companyId } = useAuth();
   const { toast } = useToast();
+
+  // Live BOM requirement preview for production (stock increase of a finished product)
+  useEffect(() => {
+    let cancelled = false;
+    const delta = tab === 'increase' ? quantity : tab === 'exact' && product ? exactValue - product.stock : 0;
+    if (!open || !product || product.product_type !== 'finished_product' || delta <= 0) {
+      setRequirements([]);
+      return;
+    }
+    stockService.computeBomRequirements(product.id, delta).then(r => {
+      if (!cancelled) setRequirements(r);
+    });
+    return () => { cancelled = true; };
+  }, [open, product, tab, quantity, exactValue]);
+
+  const shortage = requirements.filter(r => r.available < r.required);
 
   const handleSubmit = async () => {
     if (!product || !companyId) return;
@@ -54,47 +72,32 @@ export default function StockAdjustDialog({ product, open, onOpenChange }: Stock
         return;
       }
 
-      const { error } = await productsApi.adjustStock(product.id, delta);
-      if (error) {
-        toast({ title: 'Erreur', description: error.message, variant: 'destructive' });
-        setLoading(false);
-        return;
-      }
-
-      await stockMovementsApi.insertStockMovement({
-        company_id: companyId,
-        product_id: product.id,
-        product_name: product.name,
-        type: delta > 0 ? 'in' : 'out',
-        quantity: Math.abs(delta),
-        reason: movementReason,
-      });
-
-      // BOM: when INCREASING stock of a finished product, deduct raw materials (production)
+      // Production path: increasing a finished product consumes its BOM raw materials.
       if (delta > 0 && product.product_type === 'finished_product') {
-        const { data: bomItems } = await bomApi.fetchBomItems(product.id);
-        if (bomItems && bomItems.length > 0) {
-          for (const bom of bomItems) {
-            const deductQty = bom.unit_type === 'percentage'
-              ? Math.ceil((Number(bom.quantity) / 100) * delta)
-              : Number(bom.quantity) * delta;
-
-            const { error: rawErr } = await productsApi.adjustStock(bom.raw_material_id, -deductQty);
-            if (rawErr) {
-              toast({ title: 'Alerte matière première', description: rawErr.message, variant: 'destructive' });
-            } else {
-              const { data: rawProducts } = await productsApi.fetchProductsByIds([bom.raw_material_id]);
-              const rawMat = rawProducts?.[0];
-              await stockMovementsApi.insertStockMovement({
-                company_id: companyId,
-                product_id: bom.raw_material_id,
-                product_name: rawMat?.name || 'Matière première',
-                type: 'out',
-                quantity: deductQty,
-                reason: `Production - ${product.name} (${delta} unités)`,
-              });
-            }
-          }
+        const res = await stockService.produceFinishedProduct({
+          companyId,
+          productId: product.id,
+          productName: product.name,
+          quantity: delta,
+          reason: reason || `Production (${delta} unités)`,
+        });
+        if (!res.success) {
+          toast({ title: 'Matière première insuffisante', description: res.error, variant: 'destructive' });
+          setLoading(false);
+          return;
+        }
+      } else {
+        const res = await stockService.adjustStockWithMovement({
+          companyId,
+          productId: product.id,
+          productName: product.name,
+          delta,
+          reason: movementReason,
+        });
+        if (!res.success) {
+          toast({ title: 'Erreur', description: res.error, variant: 'destructive' });
+          setLoading(false);
+          return;
         }
       }
 
@@ -163,12 +166,34 @@ export default function StockAdjustDialog({ product, open, onOpenChange }: Stock
           </TabsContent>
         </Tabs>
 
+        {requirements.length > 0 && (
+          <div className={`rounded-lg border p-3 space-y-1.5 ${shortage.length > 0 ? 'border-destructive/30 bg-destructive/5' : 'border-border bg-muted/40'}`}>
+            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+              {shortage.length > 0 && <AlertTriangle className="h-3 w-3 text-destructive" />}
+              Matières premières consommées
+            </p>
+            {requirements.map(r => (
+              <div key={r.raw_material_id} className="flex justify-between text-xs">
+                <span className="truncate pr-2">{r.name}</span>
+                <span className={`tabular-nums font-medium ${r.available < r.required ? 'text-destructive' : 'text-foreground'}`}>
+                  -{r.required} / {r.available} dispo
+                </span>
+              </div>
+            ))}
+            {shortage.length > 0 && (
+              <p className="text-xs text-destructive font-medium pt-1">
+                Stock de matière première insuffisant — opération bloquée.
+              </p>
+            )}
+          </div>
+        )}
+
         <div>
           <Label>Raison (optionnel)</Label>
           <Input value={reason} onChange={e => setReason(e.target.value)} placeholder="Ex: Inventaire, réception..." />
         </div>
 
-        <Button onClick={handleSubmit} disabled={loading} className="w-full">
+        <Button onClick={handleSubmit} disabled={loading || shortage.length > 0} className="w-full">
           {loading ? 'Mise à jour...' : 'Confirmer'}
         </Button>
       </DialogContent>

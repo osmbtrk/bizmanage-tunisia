@@ -21,7 +21,8 @@ export default function InvoiceForm({ docType, clients, products, company, onSub
   const [clientId, setClientId] = useState('');
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
   const [dueDate, setDueDate] = useState('');
-  const [items, setItems] = useState<any[]>([]);
+  const emptyItem = () => ({ product_id: '', product_name: '', quantity: 1, unit_price: 0, tva_rate: 19, remise: 0, total: 0 });
+  const [items, setItems] = useState<any[]>([emptyItem()]);
   const [notes, setNotes] = useState('');
   const [paymentTerms, setPaymentTerms] = useState(company?.payment_terms || 'Paiement à 30 jours');
   const [submitting, setSubmitting] = useState(false);
@@ -30,26 +31,25 @@ export default function InvoiceForm({ docType, clients, products, company, onSub
   // Devis status
   const [devisStatus, setDevisStatus] = useState('brouillon');
 
-  const addItem = () => {
-    if (products.length === 0) return;
-    const p = products[0];
-    setItems([...items, {
-      product_id: p.id, product_name: p.name,
-      quantity: 1, unit_price: p.selling_price, tva_rate: p.tva_rate,
-      total: p.selling_price,
-    }]);
-  };
+  const addItem = () => setItems([...items, emptyItem()]);
+
+  /** Unit price after the per-line discount (remise en %). */
+  const netPrice = (item: any) => item.unit_price * (1 - (Number(item.remise) || 0) / 100);
+  const lineTotal = (item: any) => item.quantity * netPrice(item);
 
   const updateItem = (idx: number, updates: any) => {
     setItems(items.map((item, i) => {
       if (i !== idx) return item;
       const updated = { ...item, ...updates };
-      updated.total = updated.quantity * updated.unit_price;
+      updated.total = lineTotal(updated);
       return updated;
     }));
   };
 
-  const removeItem = (idx: number) => setItems(items.filter((_, i) => i !== idx));
+  const removeItem = (idx: number) => {
+    const next = items.filter((_, i) => i !== idx);
+    setItems(next.length > 0 ? next : [emptyItem()]);
+  };
 
   const selectProduct = (idx: number, productId: string) => {
     const p = products.find(pr => pr.id === productId);
@@ -57,19 +57,24 @@ export default function InvoiceForm({ docType, clients, products, company, onSub
     updateItem(idx, { product_id: p.id, product_name: p.name, unit_price: p.selling_price, tva_rate: p.tva_rate });
   };
 
-  const subtotal = items.reduce((s: number, i: any) => s + i.quantity * i.unit_price, 0);
-  const tvaTotal = items.reduce((s: number, i: any) => s + (i.quantity * i.unit_price * i.tva_rate) / 100, 0);
+  const validItems = items.filter((i: any) => i.product_id);
+  const subtotal = validItems.reduce((s: number, i: any) => s + lineTotal(i), 0);
+  const tvaTotal = validItems.reduce((s: number, i: any) => s + (lineTotal(i) * i.tva_rate) / 100, 0);
   const total = subtotal + tvaTotal;
 
   const selectedClient = clients.find(c => c.id === clientId);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!clientId || items.length === 0) return;
+    if (!clientId) return;
+    if (validItems.length === 0) {
+      toast({ title: 'Aucun article', description: 'Sélectionnez au moins un produit.', variant: 'destructive' });
+      return;
+    }
 
     // Stock validation for factures and bons de livraison
     if (docType === 'facture' || docType === 'bon_livraison') {
-      const insufficientItems = items
+      const insufficientItems = validItems
         .map((item: any) => {
           const product = products.find(p => p.id === item.product_id);
           if (product && item.quantity > product.stock) {
@@ -99,7 +104,15 @@ export default function InvoiceForm({ docType, clients, products, company, onSub
     await onSubmit({
       type: docType, date, due_date: dueDate || undefined,
       client_id: clientId, client_name: selectedClient?.name || '',
-      items, status, paid_amount: paidAmount,
+      items: validItems.map((i: any) => ({
+        product_id: i.product_id,
+        product_name: i.product_name,
+        quantity: i.quantity,
+        unit_price: netPrice(i),
+        tva_rate: i.tva_rate,
+        total: lineTotal(i),
+      })),
+      status, paid_amount: paidAmount,
       payment_terms: paymentTerms, notes,
     });
     setSubmitting(false);
@@ -144,21 +157,32 @@ export default function InvoiceForm({ docType, clients, products, company, onSub
           </Button>
         </div>
         {products.length === 0 && <p className="text-sm text-muted-foreground">Ajoutez d'abord des produits</p>}
+        <div className="hidden sm:grid grid-cols-12 gap-2 mb-1 text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">
+          <div className="col-span-4">Produit</div>
+          <div className="col-span-2">Qté</div>
+          <div className="col-span-2">Prix HT</div>
+          <div className="col-span-1">Remise %</div>
+          <div className="col-span-2 text-right">Total</div>
+          <div className="col-span-1" />
+        </div>
         {items.map((item: any, idx: number) => (
           <div key={idx} className="grid grid-cols-12 gap-2 mb-2 items-end">
-            <div className="col-span-5">
+            <div className="col-span-12 sm:col-span-4">
               <Select value={item.product_id} onValueChange={v => selectProduct(idx, v)}>
-                <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
+                <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Choisir un produit" /></SelectTrigger>
                 <SelectContent>{products.map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}</SelectContent>
               </Select>
             </div>
-            <div className="col-span-2">
+            <div className="col-span-3 sm:col-span-2">
               <Input type="number" min={1} className="h-9 text-xs" value={item.quantity} onChange={e => updateItem(idx, { quantity: +e.target.value })} />
             </div>
-            <div className="col-span-2">
+            <div className="col-span-4 sm:col-span-2">
               <Input type="number" step="0.001" className="h-9 text-xs" value={item.unit_price} onChange={e => updateItem(idx, { unit_price: +e.target.value })} />
             </div>
-            <div className="col-span-2 text-xs text-right font-medium pt-2">{formatDT(item.quantity * item.unit_price)}</div>
+            <div className="col-span-2 sm:col-span-1">
+              <Input type="number" min={0} max={100} step="0.1" className="h-9 text-xs" value={item.remise ?? 0} onChange={e => updateItem(idx, { remise: +e.target.value })} />
+            </div>
+            <div className="col-span-2 text-xs text-right font-medium pt-2">{formatDT(lineTotal(item))}</div>
             <div className="col-span-1">
               <Button type="button" variant="ghost" size="icon" className="h-9 w-9" onClick={() => removeItem(idx)}>
                 <Trash2 className="h-3 w-3" />
@@ -168,7 +192,7 @@ export default function InvoiceForm({ docType, clients, products, company, onSub
         ))}
       </div>
 
-      {items.length > 0 && (
+      {validItems.length > 0 && (
         <div className="border-t border-border pt-3 space-y-1 text-sm">
           <div className="flex justify-between"><span className="text-muted-foreground">Sous-total HT</span><span>{formatDT(subtotal)}</span></div>
           <div className="flex justify-between"><span className="text-muted-foreground">TVA</span><span>{formatDT(tvaTotal)}</span></div>

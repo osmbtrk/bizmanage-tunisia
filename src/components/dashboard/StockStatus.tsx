@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
-import { Card, CardBody, CardHeader, Chip, Button } from '@heroui/react';
-import { Package, AlertTriangle, CheckCircle2, XCircle, ChevronDown } from 'lucide-react';
+import { Card, CardBody, CardHeader, Chip, Button, Tooltip } from '@heroui/react';
+import { Package, AlertTriangle, CheckCircle2, XCircle, ChevronDown, Pencil } from 'lucide-react';
+import StockAdjustDialog from '@/components/products/StockAdjustDialog';
 import type { Database } from '@/integrations/supabase/types';
 
 type DbProduct = Database['public']['Tables']['products']['Row'];
@@ -11,6 +12,7 @@ interface StockStatusProps {
 
 export default function StockStatus({ products }: StockStatusProps) {
   const [showAll, setShowAll] = useState(false);
+  const [adjustProduct, setAdjustProduct] = useState<DbProduct | null>(null);
 
   const { outOfStock, lowStock, okStock, sortedCritical } = useMemo(() => {
     const nonService = products.filter(p => p.product_type !== 'service');
@@ -82,7 +84,8 @@ export default function StockStatus({ products }: StockStatusProps) {
             <div className="grid grid-cols-12 gap-2 px-3 py-1.5 text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">
               <div className="col-span-5">Produit</div>
               <div className="col-span-3 text-right">Quantité</div>
-              <div className="col-span-4 text-right">Statut</div>
+              <div className="col-span-3 text-right">Statut</div>
+              <div className="col-span-1" />
             </div>
 
             {displayList.map(p => {
@@ -105,8 +108,21 @@ export default function StockStatus({ products }: StockStatusProps) {
                   <div className="col-span-3 text-right tabular-nums font-semibold">
                     {p.stock} {p.unit}
                   </div>
-                  <div className="col-span-4 text-right">
+                  <div className="col-span-3 text-right">
                     <Chip size="sm" variant="flat" color={st.color}>{st.label}</Chip>
+                  </div>
+                  <div className="col-span-1 flex justify-end">
+                    <Tooltip content="Modifier le stock">
+                      <Button
+                        isIconOnly
+                        size="sm"
+                        variant="light"
+                        aria-label={`Modifier le stock de ${p.name}`}
+                        onPress={() => setAdjustProduct(p)}
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </Button>
+                    </Tooltip>
                   </div>
                 </div>
               );
@@ -130,6 +146,12 @@ export default function StockStatus({ products }: StockStatusProps) {
           </p>
         )}
       </CardBody>
+
+      <StockAdjustDialog
+        product={adjustProduct}
+        open={!!adjustProduct}
+        onOpenChange={(o) => { if (!o) setAdjustProduct(null); }}
+      />
     </Card>
   );
 }
