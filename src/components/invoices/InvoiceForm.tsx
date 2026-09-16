@@ -66,11 +66,15 @@ export default function InvoiceForm({ docType, clients, products, company, onSub
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!clientId || items.length === 0) return;
+    if (!clientId) return;
+    if (validItems.length === 0) {
+      toast({ title: 'Aucun article', description: 'Sélectionnez au moins un produit.', variant: 'destructive' });
+      return;
+    }
 
     // Stock validation for factures and bons de livraison
     if (docType === 'facture' || docType === 'bon_livraison') {
-      const insufficientItems = items
+      const insufficientItems = validItems
         .map((item: any) => {
           const product = products.find(p => p.id === item.product_id);
           if (product && item.quantity > product.stock) {
