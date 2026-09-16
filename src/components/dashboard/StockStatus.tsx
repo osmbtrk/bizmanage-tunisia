@@ -108,8 +108,21 @@ export default function StockStatus({ products }: StockStatusProps) {
                   <div className="col-span-3 text-right tabular-nums font-semibold">
                     {p.stock} {p.unit}
                   </div>
-                  <div className="col-span-4 text-right">
+                  <div className="col-span-3 text-right">
                     <Chip size="sm" variant="flat" color={st.color}>{st.label}</Chip>
+                  </div>
+                  <div className="col-span-1 flex justify-end">
+                    <Tooltip content="Modifier le stock">
+                      <Button
+                        isIconOnly
+                        size="sm"
+                        variant="light"
+                        aria-label={`Modifier le stock de ${p.name}`}
+                        onPress={() => setAdjustProduct(p)}
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </Button>
+                    </Tooltip>
                   </div>
                 </div>
               );
