@@ -104,7 +104,15 @@ export default function InvoiceForm({ docType, clients, products, company, onSub
     await onSubmit({
       type: docType, date, due_date: dueDate || undefined,
       client_id: clientId, client_name: selectedClient?.name || '',
-      items, status, paid_amount: paidAmount,
+      items: validItems.map((i: any) => ({
+        product_id: i.product_id,
+        product_name: i.product_name,
+        quantity: i.quantity,
+        unit_price: netPrice(i),
+        tva_rate: i.tva_rate,
+        total: lineTotal(i),
+      })),
+      status, paid_amount: paidAmount,
       payment_terms: paymentTerms, notes,
     });
     setSubmitting(false);
