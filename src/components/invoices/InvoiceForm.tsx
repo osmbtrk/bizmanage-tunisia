@@ -21,7 +21,8 @@ export default function InvoiceForm({ docType, clients, products, company, onSub
   const [clientId, setClientId] = useState('');
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
   const [dueDate, setDueDate] = useState('');
-  const [items, setItems] = useState<any[]>([]);
+  const emptyItem = () => ({ product_id: '', product_name: '', quantity: 1, unit_price: 0, tva_rate: 19, remise: 0, total: 0 });
+  const [items, setItems] = useState<any[]>([emptyItem()]);
   const [notes, setNotes] = useState('');
   const [paymentTerms, setPaymentTerms] = useState(company?.payment_terms || 'Paiement à 30 jours');
   const [submitting, setSubmitting] = useState(false);
