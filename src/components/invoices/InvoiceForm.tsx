@@ -219,7 +219,7 @@ export default function InvoiceForm({ docType, clients, products, company, onSub
         <p>Zone de signature : _________________________</p>
       </div>
 
-      <Button type="submit" className="w-full" disabled={!clientId || items.length === 0 || submitting}>
+      <Button type="submit" className="w-full" disabled={!clientId || validItems.length === 0 || submitting}>
         {submitting ? 'Création...' : 'Créer le document'}
       </Button>
     </form>
