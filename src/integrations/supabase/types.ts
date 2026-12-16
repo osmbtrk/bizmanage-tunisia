@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.5"
+    PostgrestVersion: "14.1"
   }
   public: {
     Tables: {
@@ -26,6 +26,7 @@ export type Database = {
           id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           action: string
           company_id: string
@@ -78,6 +79,7 @@ export type Database = {
           pdf_file_url: string | null
           total_amount: number
         }
+        ComputedFields: never
         Insert: {
           client_name: string
           company_id: string
@@ -128,6 +130,7 @@ export type Database = {
           raw_material_id: string
           unit_type: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           finished_product_id: string
@@ -173,6 +176,7 @@ export type Database = {
           session_id: string
           type: string
         }
+        ComputedFields: never
         Insert: {
           amount: number
           company_id: string
@@ -229,6 +233,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           closed_at?: string | null
           closed_by?: string | null
@@ -291,6 +296,7 @@ export type Database = {
           status: Database["public"]["Enums"]["client_status"]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           address?: string | null
           code_tva?: string | null
@@ -358,6 +364,7 @@ export type Database = {
           updated_at: string
           website: string | null
         }
+        ComputedFields: never
         Insert: {
           address?: string | null
           code_tva?: string | null
@@ -404,6 +411,7 @@ export type Database = {
           id: string
           year: number
         }
+        ComputedFields: never
         Insert: {
           company_id: string
           counter?: number
@@ -441,6 +449,7 @@ export type Database = {
           shift: string | null
           status: string
         }
+        ComputedFields: never
         Insert: {
           check_in?: string | null
           check_out?: string | null
@@ -499,6 +508,7 @@ export type Database = {
           updated_at: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           base_salary?: number
           commission_type?: string
@@ -558,6 +568,7 @@ export type Database = {
           tva_rate: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           amount?: number
           amount_ht?: number
@@ -619,6 +630,7 @@ export type Database = {
           tva_rate: number
           unit_price: number
         }
+        ComputedFields: never
         Insert: {
           id?: string
           invoice_id: string
@@ -679,6 +691,7 @@ export type Database = {
           type: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           client_id?: string | null
           client_name: string
@@ -747,10 +760,11 @@ export type Database = {
           is_required: boolean
           is_searchable: boolean
           label: string
-          options: Json
+          options: NonNullable<Json>
           sort_order: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           category_id?: string | null
           company_id: string
@@ -761,7 +775,7 @@ export type Database = {
           is_required?: boolean
           is_searchable?: boolean
           label: string
-          options?: Json
+          options?: NonNullable<Json>
           sort_order?: number
           updated_at?: string
         }
@@ -775,7 +789,7 @@ export type Database = {
           is_required?: boolean
           is_searchable?: boolean
           label?: string
-          options?: Json
+          options?: NonNullable<Json>
           sort_order?: number
           updated_at?: string
         }
@@ -790,6 +804,7 @@ export type Database = {
           parent_id: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           company_id: string
           created_at?: string
@@ -838,6 +853,7 @@ export type Database = {
           refund_amount: number
           return_type: string
         }
+        ComputedFields: never
         Insert: {
           company_id: string
           created_at?: string
@@ -896,7 +912,7 @@ export type Database = {
           category_type: Database["public"]["Enums"]["category_type"]
           company_id: string
           created_at: string
-          custom_attributes: Json
+          custom_attributes: NonNullable<Json>
           description: string | null
           id: string
           min_stock: number
@@ -910,12 +926,13 @@ export type Database = {
           unit: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           category_id?: string | null
           category_type?: Database["public"]["Enums"]["category_type"]
           company_id: string
           created_at?: string
-          custom_attributes?: Json
+          custom_attributes?: NonNullable<Json>
           description?: string | null
           id?: string
           min_stock?: number
@@ -934,7 +951,7 @@ export type Database = {
           category_type?: Database["public"]["Enums"]["category_type"]
           company_id?: string
           created_at?: string
-          custom_attributes?: Json
+          custom_attributes?: NonNullable<Json>
           description?: string | null
           id?: string
           min_stock?: number
@@ -982,6 +999,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           company_id?: string | null
           created_at?: string
@@ -1022,6 +1040,7 @@ export type Database = {
           tva_rate: number
           unit_price: number
         }
+        ComputedFields: never
         Insert: {
           id?: string
           product_id?: string | null
@@ -1079,6 +1098,7 @@ export type Database = {
           tva_total: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           company_id: string
           created_at?: string
@@ -1141,6 +1161,7 @@ export type Database = {
           reason: string | null
           type: string
         }
+        ComputedFields: never
         Insert: {
           company_id: string
           date?: string
@@ -1190,6 +1211,7 @@ export type Database = {
           tax_id: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           address?: string | null
           company_id: string
@@ -1228,6 +1250,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           role?: Database["public"]["Enums"]["app_role"]
