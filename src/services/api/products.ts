@@ -48,3 +48,7 @@ export async function fetchProductsByStock(companyId: string, productIds: string
 export async function countProductsByCategory(categoryId: string) {
   return supabase.from('products').select('id', { count: 'exact', head: true }).eq('category_id', categoryId);
 }
+
+export async function adjustStockWithHistory(companyId: string, productId: string, delta: number, reason: string, produce = false) {
+  return supabase.rpc('adjust_stock_with_history', { _company_id: companyId, _product_id: productId, _delta: delta, _reason: reason, _produce: produce });
+}

@@ -104,10 +104,14 @@ export default function InvoicesPage({ docType, title }: InvoicesPageProps) {
           unit_price: it.unit_price,
           tva_rate: it.tva_rate,
           total: it.total,
+          original_unit_price: it.original_unit_price,
+          discount_percent: it.discount_percent,
         })),
         status: 'unpaid',
         paid_amount: 0,
         payment_terms: devis.payment_terms,
+        requestId: devis.id,
+        discount_amount: devis.discount_amount,
         notes: `Convertie depuis devis ${devis.number}`,
       });
       await updateInvoiceStatus(devis.id, 'accepté');

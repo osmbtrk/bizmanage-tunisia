@@ -1,14 +1,15 @@
 import { supabase } from '@/integrations/supabase/client';
-import type { Database } from '@/integrations/supabase/types';
+import type { Database, Json } from '@/integrations/supabase/types';
+import { collectPages } from './pagination';
 
 type DbInvoiceItem = Database['public']['Tables']['invoice_items']['Row'];
 
 export async function fetchInvoices(companyId: string) {
-  return supabase.from('invoices').select('*').eq('company_id', companyId).order('created_at', { ascending: false });
+  return collectPages((from, to) => supabase.from('invoices').select('*', { count: 'exact' }).eq('company_id', companyId).order('created_at', { ascending: false }).order('id').range(from, to));
 }
 
 export async function fetchInvoiceItems(companyId: string) {
-  return supabase.from('invoice_items').select('*, invoices!inner(company_id)').eq('invoices.company_id', companyId);
+  return collectPages((from, to) => supabase.from('invoice_items').select('*, invoices!inner(company_id)', { count: 'exact' }).eq('invoices.company_id', companyId).order('id').range(from, to));
 }
 
 export async function insertInvoice(data: {
@@ -59,4 +60,8 @@ export async function updateInvoiceStatus(id: string, status: string, paidAmount
 
 export async function deleteInvoice(id: string) {
   return supabase.from('invoices').delete().eq('id', id);
+}
+
+export async function confirmInvoice(companyId: string, requestId: string, payload: Json) {
+  return supabase.rpc('confirm_invoice', { _company_id: companyId, _request_id: requestId, _payload: payload });
 }

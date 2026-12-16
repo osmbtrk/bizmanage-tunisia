@@ -10,13 +10,14 @@ export interface PdfInvoiceData {
   type: string;
   date: string;
   clientName: string;
-  items: { product_name: string; quantity: number; unit_price: number; tva_rate: number }[];
+  items: { product_name: string; quantity: number; unit_price: number; tva_rate: number; total?: number; original_unit_price?: number | null; discount_percent?: number }[];
   subtotal: number;
   tvaTotal: number;
   total: number;
   notes?: string | null;
   payment_terms?: string | null;
   paidAmount?: number;
+  discount_amount?: number;
 }
 
 export interface PdfCompanyData {
@@ -109,6 +110,7 @@ export function buildInvoiceHtml(invoice: PdfInvoiceData, company?: PdfCompanyDa
         <th>Désignation</th>
         <th>Qté</th>
         <th>Prix U. HT</th>
+        <th>Remise</th>
         <th>TVA</th>
         <th>Total HT</th>
       </tr>
@@ -118,9 +120,10 @@ export function buildInvoiceHtml(invoice: PdfInvoiceData, company?: PdfCompanyDa
       <tr>
         <td>${e(item.product_name)}</td>
         <td>${e(item.quantity)}</td>
-        <td>${formatDT(item.unit_price)}</td>
+        <td>${formatDT(item.original_unit_price ?? item.unit_price)}</td>
+        <td>${e(item.discount_percent ?? 0)}%</td>
         <td>${e(item.tva_rate)}%</td>
-        <td>${formatDT(item.quantity * item.unit_price)}</td>
+        <td>${formatDT(item.total ?? item.quantity * item.unit_price)}</td>
       </tr>`).join('')}
     </tbody>
   </table>
@@ -128,6 +131,7 @@ export function buildInvoiceHtml(invoice: PdfInvoiceData, company?: PdfCompanyDa
   <div class="totals">
     <div class="row"><span>Sous-total HT</span><span>${formatDT(invoice.subtotal)}</span></div>
     <div class="row"><span>TVA</span><span>${formatDT(invoice.tvaTotal)}</span></div>
+    ${invoice.discount_amount ? `<div class="row"><span>Remise globale</span><span>${formatDT(invoice.discount_amount)}</span></div>` : ''}
     <div class="row grand"><span>Total TTC</span><span>${formatDT(invoice.total)}</span></div>
   </div>
 

@@ -1,11 +1,11 @@
 import React, { createContext, useContext, useCallback, useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import type { Database } from '@/integrations/supabase/types';
-import { archiveDocument } from '@/lib/archiveService';
 import { toast } from '@/hooks/use-toast';
 
 import { companiesApi, clientsApi, productsApi, categoriesApi, invoicesApi, expensesApi, suppliersApi, stockMovementsApi, documentsApi, bomApi } from '@/services/api';
-import { authApi } from '@/services/api';
+import { createInvoice } from '@/services/business/invoiceService';
+import type { InvoiceLineInput } from '@/services/business/invoiceCalculations';
 
 type DbClient = Database['public']['Tables']['clients']['Row'];
 type DbProduct = Database['public']['Tables']['products']['Row'];
@@ -45,7 +45,8 @@ interface DataContextType {
     due_date?: string;
     client_id: string;
     client_name: string;
-    items: Omit<DbInvoiceItem, 'id' | 'invoice_id' | 'sort_order'>[];
+    items: InvoiceLineInput[];
+    requestId?: string;
     status: string;
     paid_amount: number;
     payment_terms?: string;
@@ -120,7 +121,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       setLoading(false);
     };
 
-    load();
+    load().catch(err => { setLoading(false); toast({ title: 'Erreur de chargement', description: err instanceof Error ? err.message : 'Données indisponibles', variant: 'destructive' }); });
   }, [companyId, refreshKey]);
 
   const handleUpdateCompany = useCallback(async (data: Partial<DbCompany>) => {
@@ -209,120 +210,20 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     due_date?: string;
     client_id: string;
     client_name: string;
-    items: Omit<DbInvoiceItem, 'id' | 'invoice_id' | 'sort_order'>[];
+    items: InvoiceLineInput[];
+    requestId?: string;
     status: string;
     paid_amount: number;
     payment_terms?: string;
     notes?: string;
     discount_amount?: number;
   }) => {
-    if (!companyId) return;
-
-    let number: string;
-    try {
-      number = await getNextDocNumber(data.type);
-    } catch (err: any) {
-      toast({ title: 'Erreur de numérotation', description: err?.message || 'Impossible de générer le numéro de document', variant: 'destructive' });
-      return;
-    }
-    const subtotal = data.items.reduce((s, i) => s + i.quantity * i.unit_price, 0);
-    const tvaTotal = data.items.reduce((s, i) => s + (i.quantity * i.unit_price * i.tva_rate) / 100, 0);
-    const discount = data.discount_amount ?? 0;
-    const total = Math.max(0, subtotal + tvaTotal - discount);
-
-    const { data: invoice } = await invoicesApi.insertInvoice({
-      company_id: companyId,
-      number,
-      type: data.type,
-      date: data.date,
-      due_date: data.due_date || null,
-      client_id: data.client_id,
-      client_name: data.client_name,
-      subtotal,
-      tva_total: tvaTotal,
-      total,
-      status: data.status,
-      paid_amount: data.paid_amount,
-      payment_terms: data.payment_terms || null,
-      notes: data.notes || null,
-      discount_amount: discount,
-    });
-
-    if (invoice) {
-      const itemsToInsert = data.items.map((item, idx) => ({
-        invoice_id: invoice.id,
-        product_id: item.product_id,
-        product_name: item.product_name,
-        quantity: item.quantity,
-        unit_price: item.unit_price,
-        tva_rate: item.tva_rate,
-        total: item.total,
-        sort_order: idx,
-      }));
-      await invoicesApi.insertInvoiceItems(itemsToInsert);
-
-      // Auto-archive the document
-      const { data: authData } = await authApi.getUser();
-      if (authData?.user && companyId) {
-        const archiveResult = await archiveDocument(
-          {
-            number,
-            type: data.type,
-            date: data.date,
-            clientName: data.client_name,
-            items: data.items.map(i => ({ product_name: i.product_name, quantity: i.quantity, unit_price: i.unit_price, tva_rate: i.tva_rate })),
-            subtotal,
-            tvaTotal,
-            total,
-            notes: data.notes,
-            payment_terms: data.payment_terms,
-            paidAmount: data.paid_amount,
-          },
-          company,
-          {
-            companyId,
-            userId: authData.user.id,
-            invoiceId: invoice.id,
-            documentType: data.type,
-            documentNumber: number,
-            clientName: data.client_name,
-            totalAmount: total,
-          }
-        );
-        if (!archiveResult.success) {
-          toast({ title: 'Archivage', description: archiveResult.error || "L'archivage a échoué", variant: 'destructive' });
-        }
-      }
-
-      // Update stock for factures/BL using atomic DB operations
-      // Only deduct FINISHED PRODUCT stock on sale — do NOT deduct raw materials (BOM)
-      // Raw materials are deducted only during production (manual stock increase of finished product)
-      if (data.type === 'facture' || data.type === 'bon_livraison') {
-        for (const item of data.items) {
-          if (item.product_id) {
-            // Only deduct finished product stock, NOT raw materials via BOM
-            const product = products.find(p => p.id === item.product_id);
-            if (product && product.product_type !== 'service') {
-              const { error: stockErr } = await productsApi.adjustStock(item.product_id, -item.quantity);
-              if (stockErr) {
-                console.error('Stock adjustment error:', stockErr);
-              }
-
-              await stockMovementsApi.insertStockMovement({
-                company_id: companyId,
-                product_id: item.product_id,
-                product_name: item.product_name,
-                type: 'out',
-                quantity: item.quantity,
-                reason: `${data.type === 'facture' ? 'Facture' : 'BL'} ${number}`,
-              });
-            }
-          }
-        }
-      }
-    }
+    if (!companyId) throw new Error('Entreprise non disponible');
+    const result = await createInvoice({ ...data, companyId, company });
+    if (!result.success) throw new Error(result.error || 'Impossible de créer le document');
+    if (result.archiveError) toast({ title: 'Document enregistré — archivage à reprendre', description: result.archiveError, variant: 'destructive' });
     refresh();
-  }, [companyId, getNextDocNumber, refresh, company]);
+  }, [companyId, refresh, company]);
 
   const handleUpdateInvoiceStatus = useCallback(async (id: string, status: string, paidAmount?: number) => {
     const inv = invoices.find(i => i.id === id);

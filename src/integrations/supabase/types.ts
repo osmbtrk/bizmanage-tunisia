@@ -620,8 +620,10 @@ export type Database = {
       }
       invoice_items: {
         Row: {
+          discount_percent: number
           id: string
           invoice_id: string
+          original_unit_price: number | null
           product_id: string | null
           product_name: string
           quantity: number
@@ -632,8 +634,10 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          discount_percent?: number
           id?: string
           invoice_id: string
+          original_unit_price?: number | null
           product_id?: string | null
           product_name: string
           quantity?: number
@@ -643,8 +647,10 @@ export type Database = {
           unit_price?: number
         }
         Update: {
+          discount_percent?: number
           id?: string
           invoice_id?: string
+          original_unit_price?: number | null
           product_id?: string | null
           product_name?: string
           quantity?: number
@@ -674,8 +680,10 @@ export type Database = {
         Row: {
           client_id: string | null
           client_name: string
+          client_request_id: string | null
           company_id: string
           created_at: string
+          creation_payload: Json | null
           date: string
           discount_amount: number
           due_date: string | null
@@ -695,8 +703,10 @@ export type Database = {
         Insert: {
           client_id?: string | null
           client_name: string
+          client_request_id?: string | null
           company_id: string
           created_at?: string
+          creation_payload?: Json | null
           date?: string
           discount_amount?: number
           due_date?: string | null
@@ -715,8 +725,10 @@ export type Database = {
         Update: {
           client_id?: string | null
           client_name?: string
+          client_request_id?: string | null
           company_id?: string
           created_at?: string
+          creation_payload?: Json | null
           date?: string
           discount_amount?: number
           due_date?: string | null
@@ -1271,6 +1283,20 @@ export type Database = {
       adjust_stock: {
         Args: { _delta: number; _product_id: string }
         Returns: number
+      }
+      adjust_stock_with_history: {
+        Args: {
+          _company_id: string
+          _delta: number
+          _produce?: boolean
+          _product_id: string
+          _reason: string
+        }
+        Returns: number
+      }
+      confirm_invoice: {
+        Args: { _company_id: string; _payload: Json; _request_id: string }
+        Returns: Json
       }
       get_user_company_id: { Args: { _user_id: string }; Returns: string }
       has_role: {

@@ -15,6 +15,7 @@ import {
 import { clientsApi, productsApi, productAttributesApi } from '@/services/api';
 import type { DbAttributeSchema } from '@/services/api/productAttributes';
 import { useToast } from '@/hooks/use-toast';
+import InvoiceStockShortages, { findInvoiceShortages, type StockShortage } from '@/components/invoices/InvoiceStockShortages';
 import CheckoutDialog from '@/components/pos/CheckoutDialog';
 
 // ── Types ──
@@ -49,6 +50,9 @@ export default function PosPage() {
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cash');
   const [amountReceived, setAmountReceived] = useState(0);
   const [submitting, setSubmitting] = useState(false);
+  const checkoutBusy = useRef(false);
+  const requestId = useRef(crypto.randomUUID());
+  const [shortages, setShortages] = useState<StockShortage[]>([]);
   const [passagerId, setPassagerId] = useState<string | null>(null);
   const [mobileCartOpen, setMobileCartOpen] = useState(false);
   const [attributeSchemas, setAttributeSchemas] = useState<DbAttributeSchema[]>([]);
@@ -285,29 +289,13 @@ export default function PosPage() {
 
   // ── Checkout ──
   const handleCheckout = async () => {
-    if (items.length === 0 || !selectedClientId) return;
-    const productIds = items.filter(i => i.product_id).map(i => i.product_id);
-    const { data: freshProducts } = await productsApi.fetchProductsByIds(productIds);
-    const freshMap = new Map((freshProducts ?? []).map(p => [p.id, p]));
-
-    const insufficientItems = items.filter(i => {
-      const fresh = freshMap.get(i.product_id);
-      return fresh ? i.quantity > fresh.stock : false;
-    });
-    if (insufficientItems.length > 0) {
-      toast({
-        title: 'Stock insuffisant',
-        description: insufficientItems.map(i => {
-          const fresh = freshMap.get(i.product_id);
-          return `${i.product_name}: ${fresh?.stock ?? 0} dispo`;
-        }).join(', '),
-        variant: 'destructive',
-      });
-      return;
-    }
-
+    if (items.length === 0 || !selectedClientId || checkoutBusy.current) return;
+    checkoutBusy.current = true;
     setSubmitting(true);
     try {
+      const found = await findInvoiceShortages(items);
+      setShortages(found);
+      if (found.length) return;
       const client = clients.find(c => c.id === selectedClientId);
       const paidAmount = paymentMethod === 'cash'
         ? Math.min(amountReceived, total)
@@ -315,6 +303,7 @@ export default function PosPage() {
       const status = paidAmount >= total ? 'paid' : (paidAmount > 0 ? 'partial' : 'unpaid');
 
       await addInvoice({
+        requestId: requestId.current,
         type: 'facture',
         date: new Date().toISOString().split('T')[0],
         client_id: selectedClientId,
@@ -338,6 +327,7 @@ export default function PosPage() {
         description: `Total: ${total.toFixed(3)} TND — ${status === 'paid' ? 'Payée' : 'Partielle'}`,
       });
 
+      requestId.current = crypto.randomUUID();
       setItems([]);
       setDiscountValue(0);
       setAmountReceived(0);
@@ -346,8 +336,10 @@ export default function PosPage() {
       setPaymentMethod('cash');
       if (passagerId) setSelectedClientId(passagerId);
     } catch (err) {
-      toast({ title: 'Erreur lors de la validation', variant: 'destructive' });
+      toast({ title: 'Erreur lors de la validation', description: err instanceof Error ? err.message : 'Vente non confirmée', variant: 'destructive' });
+      await findInvoiceShortages(items).then(setShortages).catch(() => {});
     } finally {
+      checkoutBusy.current = false;
       setSubmitting(false);
     }
   };
@@ -817,6 +809,9 @@ export default function PosPage() {
       </Modal>
 
       {/* ═══ Checkout Dialog ═══ */}
+      <Modal isDismissable={false} isOpen={shortages.length > 0} onClose={() => setShortages([])} scrollBehavior="inside">
+        <ModalContent><ModalHeader>Réapprovisionnement</ModalHeader><ModalBody className="pb-6"><InvoiceStockShortages shortages={shortages} onUpdated={async () => { setShortages(await findInvoiceShortages(items)); }} /></ModalBody></ModalContent>
+      </Modal>
       <CheckoutDialog
         open={checkoutOpen}
         onOpenChange={setCheckoutOpen}
