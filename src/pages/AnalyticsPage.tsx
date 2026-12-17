@@ -1,6 +1,11 @@
 import { useMemo, useState } from 'react';
+import { useAuth } from '@/contexts/AuthContext';
+import { useToast } from '@/hooks/use-toast';
+import { exportBusinessData } from '@/services/business/businessExportService';
 import { useData } from '@/contexts/DataContext';
 import {
+  Button,
+  Progress,
   Card,
   CardBody,
   CardHeader,
@@ -20,10 +25,27 @@ import {
 } from '@heroui/react';
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, LineChart, Line, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
-import { TrendingUp, TrendingDown, DollarSign, Package, Users } from 'lucide-react';
+import { TrendingUp, TrendingDown, DollarSign, Package, Users, Download } from 'lucide-react';
 
 export default function AnalyticsPage() {
   const { invoices, expenses, products, clients } = useData();
+  const { companyId } = useAuth();
+  const { toast } = useToast();
+  const [exporting, setExporting] = useState(false);
+  const [exportProgress, setExportProgress] = useState(0);
+  const handleExport = async () => {
+    if (!companyId || exporting) return;
+    setExporting(true); setExportProgress(0);
+    try {
+      const result = await exportBusinessData(companyId, (done, count) => setExportProgress(Math.round(done / count * 100)));
+      const url = URL.createObjectURL(new Blob([JSON.stringify(result, null, 2)], { type: 'application/json' }));
+      const link = document.createElement('a'); link.href = url;
+      link.download = `fatourty-analyse-${new Date().toISOString().slice(0, 10)}.json`; link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      toast({ title: 'Export complet téléchargé' });
+    } catch (err) { toast({ title: 'Export annulé', description: err instanceof Error ? err.message : 'Export impossible', variant: 'destructive' }); }
+    finally { setExporting(false); }
+  };
   const [view, setView] = useState<'monthly' | 'daily'>('monthly');
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
 
@@ -151,6 +173,10 @@ export default function AnalyticsPage() {
         </Select>
       </div>
 
+      <div className="space-y-2">
+        <Button color="primary" variant="bordered" startContent={<Download className="h-4 w-4 shrink-0" />} className="h-auto min-h-10 py-2 whitespace-normal max-w-full" isLoading={exporting} isDisabled={!companyId || exporting} onPress={handleExport}>Exporter toutes les données pour analyse IA</Button>
+        {exporting && <Progress aria-label="Export des données" label={`Export ${exportProgress}%`} value={exportProgress} />}
+      </div>
       <div className="grid gap-4 grid-cols-1 sm:grid-cols-3">
         <Card>
           <CardBody className="p-4">
