@@ -65,3 +65,7 @@ export async function deleteInvoice(id: string) {
 export async function confirmInvoice(companyId: string, requestId: string, payload: Json) {
   return supabase.rpc('confirm_invoice', { _company_id: companyId, _request_id: requestId, _payload: payload });
 }
+
+export async function fetchItemsForInvoice(companyId: string, invoiceId: string) {
+  return collectPages((from, to) => supabase.from('invoice_items').select('*, invoices!inner(company_id)', { count: 'exact' }).eq('invoices.company_id', companyId).eq('invoice_id', invoiceId).order('sort_order').order('id').range(from, to));
+}

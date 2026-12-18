@@ -41,7 +41,7 @@ export default function StockAdjustDialog({ product, open, onOpenChange }: Stock
     }
     stockService.computeBomRequirements(product.id, delta).then(r => {
       if (!cancelled) setRequirements(r);
-    });
+    }).catch(err => { if (!cancelled) toast({ title: 'Nomenclature indisponible', description: err instanceof Error ? err.message : 'Actualisez puis réessayez', variant: 'destructive' }); });
     return () => { cancelled = true; };
   }, [open, product, tab, quantity, exactValue]);
 

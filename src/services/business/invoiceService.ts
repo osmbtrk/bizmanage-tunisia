@@ -49,8 +49,8 @@ export async function createInvoice(input: CreateInvoiceInput): Promise<CreateIn
     try {
       const { data: authData } = await authApi.getUser();
       if (authData?.user) {
-        const lines = await invoicesApi.fetchInvoiceItems(companyId);
-        const savedItems = lines.data.filter(i => i.invoice_id === invoice.id);
+        const lines = await invoicesApi.fetchItemsForInvoice(companyId, invoice.id);
+        const savedItems = lines.data;
         const archived = await archiveDocument({
           number: invoice.number, type: invoice.type, date: invoice.date,
           clientName: invoice.client_name, items: savedItems,

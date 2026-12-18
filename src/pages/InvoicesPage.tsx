@@ -554,6 +554,7 @@ export default function InvoicesPage({ docType, title }: InvoicesPageProps) {
         open={!!convertTarget}
         onOpenChange={(o) => { if (!o) setConvertTarget(null); }}
         title="Convertir ce devis en facture ?"
+        confirmLabel="Convertir"
         description={`Le devis ${convertTarget?.number || ''} sera marqué comme accepté et une nouvelle facture sera créée avec les mêmes articles.`}
         onConfirm={() => { if (convertTarget) handleConvertToFacture(convertTarget); }}
       />

@@ -103,6 +103,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         stockMovementsApi.fetchStockMovements(companyId),
       ]);
 
+      const failed = [companyRes, clientsRes, productsRes, categoriesRes, expensesRes, suppliersRes, movementsRes].find(result => result.error);
+      if (failed?.error) throw new Error(failed.error.message);
       setCompany(companyRes.data);
       setClients(clientsRes.data ?? []);
       setProducts(productsRes.data ?? []);

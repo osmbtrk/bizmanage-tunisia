@@ -32,6 +32,7 @@ export interface POSCheckoutInput {
   amountReceived: number;
   discountType: DiscountType;
   discountValue: number;
+  requestId?: string;
 }
 
 export interface POSCheckoutResult extends CreateInvoiceResult {
@@ -110,6 +111,7 @@ export async function processPOSCheckout(input: POSCheckoutInput): Promise<POSCh
   return createInvoice({
     companyId,
     company,
+    requestId: input.requestId,
     type: 'facture',
     date: new Date().toISOString().split('T')[0],
     client_id: clientId,
