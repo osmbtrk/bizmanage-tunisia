@@ -33,7 +33,11 @@ export default function InvoiceForm({ docType, clients, products, company, onSub
   const [devisStatus, setDevisStatus] = useState('brouillon');
   const [shortages, setShortages] = useState<StockShortage[]>([]);
   const validItems = items.filter(i => i.product_id);
-  const { subtotal, tvaTotal, discountTotal, total } = calculateInvoiceTotals(validItems, tvaRate, Number(discountAmount));
+  const isInvoice = docType === 'facture';
+  const invoiceSubtotal = roundMoney(validItems.reduce((sum, i) => sum + roundMoney(i.quantity * i.unit_price), 0));
+  const { subtotal, tvaTotal, discountTotal, total } = isInvoice
+    ? { subtotal: invoiceSubtotal, tvaTotal: 0, discountTotal: roundMoney(Number(discountAmount)), total: roundMoney(invoiceSubtotal - Number(discountAmount)) }
+    : calculateInvoiceTotals(validItems, tvaRate, Number(discountAmount));
   const invalidDiscount = !Number.isFinite(discountTotal) || discountTotal < 0 || discountTotal > subtotal + tvaTotal;
   const updateItem = (idx: number, updates: Partial<FormItem>) => setItems(prev => prev.map((i, n) => n === idx ? { ...i, ...updates } : i));
   const checkStock = async () => { const found = await findInvoiceShortages(validItems); setShortages(found); return found; };
@@ -49,7 +53,7 @@ export default function InvoiceForm({ docType, clients, products, company, onSub
       if (docType === 'facture' || docType === 'bon_livraison') { if ((await checkStock()).length) return; }
       await onSubmit({ requestId: requestId.current, type: docType, date, due_date: dueDate || undefined,
         client_id: clientId, client_name: clients.find(c => c.id === clientId)?.name || '',
-        items: validItems.map(i => ({ ...i, tva_rate: tvaRate, discount_percent: 0, total: roundMoney(i.quantity * i.unit_price) })),
+        items: validItems.map(i => ({ ...i, tva_rate: isInvoice ? 0 : tvaRate, discount_percent: 0, total: roundMoney(i.quantity * i.unit_price) })),
         discount_amount: discountTotal,
         status: docType === 'devis' ? devisStatus : markAsPaid ? 'paid' : 'unpaid',
         paid_amount: docType === 'facture' && markAsPaid ? total : 0, payment_terms: paymentTerms, notes });
@@ -82,13 +86,13 @@ export default function InvoiceForm({ docType, clients, products, company, onSub
       </div>)}
     </div>
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-      <Select popoverProps={popoverProps} label="TVA globale %" variant="bordered" selectedKeys={[String(tvaRate)]} onSelectionChange={keys => { const key = Array.from(keys)[0]; if (key !== undefined) setTvaRate(Number(key)); }}>{[0,7,13,19].map(v => <SelectItem key={String(v)}>{v}%</SelectItem>)}</Select>
+      {!isInvoice && <Select popoverProps={popoverProps} label="TVA globale %" variant="bordered" selectedKeys={[String(tvaRate)]} onSelectionChange={keys => { const key = Array.from(keys)[0]; if (key !== undefined) setTvaRate(Number(key)); }}>{[0,7,13,19].map(v => <SelectItem key={String(v)}>{v}%</SelectItem>)}</Select>}
       <Input label="Remise globale (TND)" type="number" min={0} max={subtotal + tvaTotal} step="0.001" variant="bordered" value={discountAmount} onValueChange={setDiscountAmount} isInvalid={invalidDiscount} errorMessage={invalidDiscount ? 'La remise doit être comprise entre zéro et le montant TTC.' : undefined} />
     </div>
     <div className="space-y-1 text-sm border-t border-border pt-3">
       <div className="flex justify-between"><span>Total HT</span><span>{money(subtotal)}</span></div>
       <div className="flex justify-between"><span>Remise globale</span><span>{money(discountTotal)}</span></div>
-      <div className="flex justify-between"><span>TVA</span><span>{money(tvaTotal)}</span></div>
+      {!isInvoice && <div className="flex justify-between"><span>TVA</span><span>{money(tvaTotal)}</span></div>}
       <div className="flex justify-between font-bold"><span>Total TTC</span><span>{money(total)}</span></div>
     </div>
     {docType === 'facture' && <Checkbox isSelected={markAsPaid} onValueChange={setMarkAsPaid}>Marquer comme payée</Checkbox>}
